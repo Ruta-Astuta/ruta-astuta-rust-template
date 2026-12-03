@@ -1,0 +1,7 @@
+[toolchain]
+# Pinned to Edition 2024 nightly verified across the full Franken Suite (fsqlite, asupersync,
+# frankenpandas, frankensearch, ftui, fnp-*), including Nov 2026 incremental span/metadata
+# compiler optimizations and Cargo 1.102 per-unit build-dir layout.
+channel = "nightly-2026-11-30"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

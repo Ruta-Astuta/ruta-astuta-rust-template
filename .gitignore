@@ -1,0 +1,25 @@
+# Rust / Cargo build artifacts (when implementation begins)
+/target/
+**/*.rs.bk
+
+# Local operational stores, WAL/SHM files, sockets & runtime locks
+*.fsqlite
+*.fsqlite-wal
+*.fsqlite-shm
+*.sock
+*.lock
+!Cargo.lock
+
+# Secrets & local environment overrides
+secrets.toml
+.env
+.env.*
+
+# macOS & editor noise
+.DS_Store
+**/.DS_Store
+.idea/
+.vscode/
+.superpowers/
+__pycache__/
+*.pyc

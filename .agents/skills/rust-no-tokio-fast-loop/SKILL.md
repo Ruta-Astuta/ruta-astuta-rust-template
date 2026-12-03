@@ -1,0 +1,53 @@
+---
+name: rust-no-tokio-fast-loop
+description: >-
+  High-velocity Rust development workflow for pure-Rust, #![forbid(unsafe_code)],
+  zero-Tokio workspaces (such as fcast and traverso-sim). Enforces sync-first design,
+  signatures-first type checks, short-circuiting nextest verification, panic-dump JSON
+  artifacts, compact module caps, and Apple Silicon optimizations.
+---
+
+# Zero-Tokio Pure-Rust Fast Agent Loop
+
+Optimize coding-agent velocity in strict `#![forbid(unsafe_code)]`, zero-Tokio Rust workspaces by eliminating linker round-trips, shrinking diagnostic token noise, and constraining API guesswork.
+
+## 1. Sync-First Approved Palette (Avoid Runtime Guesswork)
+
+- **Default to synchronous Rust** for all domain logic, parsing, math, and state machines — sync borrow-checker errors are solved in one pass instead of fighting `Send + Sync + 'static` future-pinning errors.
+- Restrict async executors (`asupersync`) strictly to concurrent I/O, daemon lanes, and server transport boundaries.
+- Never pull banned crates (`tokio`, `reqwest`, `hyper`, `ort`, `openssl-sys`, `rusqlite`, `sqlx`, `petgraph`, `clap`) or unapproved executors (`smol`, `async-std`, `ureq`) into default workspace builds.
+- Use shared typed `Serialize`/`Deserialize` DTOs (`#[serde(deny_unknown_fields)]` on untrusted protocol/config inputs) and table-driven routing/dispatch (`match` tables or declarative spec registries) for CLI and protocol glue.
+- **Security & arithmetic hygiene (ANSSI Rust):** Use `checked_*`/`saturating_*` on untrusted or epoch integer arithmetic, validate `.is_finite()` on all `f64` costs/scores/thresholds (fail closed on `NaN`/`±Inf`), pass explicit arg arrays + `--` separators to `std::process::Command` (never `sh -c`), enforce `O_CLOEXEC` / FD hygiene, and keep `deny.toml` (`cargo deny check`) clean.
+
+## 2. Two-Phase Inner Edit Loop (Seconds vs. Minutes)
+
+1. **Type-graph check first:** For new modules or traits, scaffold structs, enums, traits, and signatures first (using temporary `todo!()` — never committed) and verify the type graph without codegen or linking:
+   ```bash
+   cargo check -p <crate> --tests --offline --message-format=short
+   ```
+   Only drop `--message-format=short` if a multi-span borrow error needs full ASCII context.
+2. **Single short-circuiting crate gate:** After filling in bodies, run one short-circuiting command (`just verify-crate <crate> [test]`) instead of chaining 4 separate tool calls:
+   ```bash
+   cargo fmt --all -- --check && \
+   cargo check -p <crate> --tests --offline --message-format=short && \
+   cargo clippy -p <crate> --all-targets --offline --message-format=short -- -D warnings && \
+   RUST_BACKTRACE=0 cargo nextest run -p <crate> --test <name> --offline --fail-fast --status-level fail --final-status-level fail
+   ```
+   - `RUST_BACKTRACE=0` eliminates 80–150 lines of `std::rt` frame noise while preserving panic message + `file:line:col`.
+   - `--fail-fast --status-level fail --final-status-level fail` outputs zero lines for passing tests and stops on the first failure.
+
+## 3. Deterministic Failure Inspection & Small Modules
+
+- **Structured failure artifacts instead of `println!` loops:** In HTTP/cassette E2E tests, attach an RAII panic-dump guard (e.g., `CassetteHttpTransport::artifact_guard("target/e2e_artifacts/<test>.json")`) so failing tests automatically emit a secret-scrubbed JSON request/response ledger.
+- **External replay fixtures:** Place large mock/replay JSON payloads in `crates/<crate>/tests/fixtures/*.json` loaded via `include_str!` rather than inline string literals.
+- **Compact file-size cap:** Keep new `.rs` files `<= ~450` LOC and split into domain submodules before crossing `600` LOC.
+
+## 4. macOS Apple Silicon (M3) Local Ergonomics
+
+- **Exclude build directories from Spotlight & Time Machine** (local, zero git diff):
+  ```bash
+  touch target/.metadata_never_index
+  tmutil addexclusion target/
+  ```
+- **Opt-in native release benchmarks (`just bench-native`):** Pass `RUSTFLAGS="-C target-cpu=native"` and cap `RAYON_NUM_THREADS` to P-core count (`sysctl -n hw.perflevel0.physicalcpu`) into a separate `--target-dir target/native-release` rather than polluting `.cargo/config.toml`.
+- Keep `RUSTC_WRAPPER=sccache` opt-in (`just test-cached`) so sandboxed builds and fresh clones never break.

@@ -59,12 +59,12 @@ test *ARGS:
 test-cached *ARGS:
     RUSTC_WRAPPER=sccache just test {{ARGS}}
 
-# Opt-in Cranelift dev-backend test run (requires `rustup component add rustc-codegen-cranelift-preview`)
+# Opt-in Cranelift dev-backend test run (workspace crates on Cranelift, dependencies on LLVM; requires `rustup component add rustc-codegen-cranelift-preview`)
 test-cranelift *ARGS:
     if command -v cargo-nextest >/dev/null 2>&1; then \
-        CARGO_PROFILE_DEV_CODEGEN_BACKEND=cranelift cargo -Z codegen-backend nextest run --target-dir target/cranelift {{ARGS}}; \
+        CARGO_UNSTABLE_CODEGEN_BACKEND=true cargo nextest run --offline --target-dir target/cranelift --config 'profile.dev.codegen-backend="cranelift"' --config 'profile.dev.package."*".codegen-backend="llvm"' {{ARGS}}; \
     else \
-        CARGO_PROFILE_DEV_CODEGEN_BACKEND=cranelift cargo -Z codegen-backend test --target-dir target/cranelift {{ARGS}}; \
+        CARGO_UNSTABLE_CODEGEN_BACKEND=true cargo test --offline --target-dir target/cranelift --config 'profile.dev.codegen-backend="cranelift"' --config 'profile.dev.package."*".codegen-backend="llvm"' {{ARGS}}; \
     fi
 
 # Opt-in native-CPU release benchmark/perf run (caps Rayon to macOS P-cores)

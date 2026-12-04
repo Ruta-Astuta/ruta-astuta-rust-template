@@ -13,6 +13,7 @@
 - **Pre-commit gate (before review/commit):**
   - `cargo fmt --all -- --check`
   - `cargo clippy --workspace --all-targets --offline --message-format=short -- -D warnings`
+  - `deslop-please --lang rust` (strict 0-error structural gate: fix `module-cycle`, `tangle`, `field-leak`, `shallow-module`, `long-file`, and `time-in-test` from first principles)
   - `cargo test --workspace --offline` (including `GATE-01` `workspace_topology_dag`)
 - **Kani bounded model checking:**
   - Iterate on a single harness with `cargo kani -p <crate> --harness <name> --output-format=terse --solver kissat --target-dir target/kani`; run the full crate suite (`just kani-vacuity`) at the pre-commit gate (**never** pass `--no-assertion-reach-checks`). Every harness must include explicit `kani::cover!` non-vacuity witnesses and gate its module with `#[cfg_attr(not(rust_analyzer), cfg(kani))]`.

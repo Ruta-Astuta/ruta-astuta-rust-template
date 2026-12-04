@@ -77,5 +77,39 @@ bench-native *ARGS:
 kani-vacuity *ARGS:
     cargo kani --workspace -j 3 --output-format=terse --solver kissat --target-dir target/kani {{ARGS}}
 
+# Structural anti-slop architecture audit (module-cycle, tangle, field-leak, shallow-module, long-file, time-in-test)
+deslop *ARGS:
+    if command -v deslop-please >/dev/null 2>&1; then \
+        deslop-please --lang rust {{ARGS}}; \
+    else \
+        echo "Note: deslop-please is not installed on PATH (cargo install --git https://github.com/deterministic-machines/deslop-please --locked deslop-please)."; \
+    fi
+
+# Run Tier 1 fast-sandbox tests in an isolated, lock-free epicenter job dir (for parallel agents / git worktrees)
+exec-sandbox *ARGS:
+    epicenter exec --rm --target-dir -- cargo nextest run --profile fast-sandbox --workspace --offline {{ARGS}}
+
+# Preview or execute epicenter disk reclamation (keeps newest KEEP groups warm)
+reclaim-disk-dry KEEP="2" AGE="14d":
+    if command -v epicenter >/dev/null 2>&1; then \
+        epicenter store prune --keep-latest {{KEEP}} --dry-run; \
+        epicenter store prune --older-than {{AGE}} --dry-run; \
+        epicenter store prune --incremental --keep-latest 1 --dry-run; \
+        epicenter store evict --stale --dry-run; \
+        epicenter store evict --work-dirs --older-than 2d --dry-run; \
+        epicenter store compact --dry-run; \
+    fi
+
+reclaim-disk KEEP="2" AGE="14d":
+    if command -v epicenter >/dev/null 2>&1; then \
+        epicenter store prune --keep-latest {{KEEP}} --yes; \
+        epicenter store prune --older-than {{AGE}} --yes; \
+        epicenter store prune --incremental --keep-latest 1 --yes; \
+        epicenter store evict --stale --yes; \
+        epicenter store evict --work-dirs --older-than 2d --yes; \
+        epicenter store compact; \
+        epicenter store verify; \
+    fi
+
 # Full pre-commit verification gauntlet
-verify: lint test
+verify: lint deslop test

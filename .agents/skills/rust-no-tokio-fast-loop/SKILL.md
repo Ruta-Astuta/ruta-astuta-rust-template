@@ -17,7 +17,8 @@ Optimize coding-agent velocity in strict `#![forbid(unsafe_code)]`, zero-Tokio R
 - Restrict async executors (`asupersync`) strictly to concurrent I/O, daemon lanes, and server transport boundaries.
 - Never pull banned crates (`tokio`, `reqwest`, `hyper`, `ort`, `openssl-sys`, `rusqlite`, `sqlx`, `petgraph`, `clap`) or unapproved executors (`smol`, `async-std`, `ureq`) into default workspace builds.
 - Use shared typed `Serialize`/`Deserialize` DTOs (`#[serde(deny_unknown_fields)]` on untrusted protocol/config inputs) and table-driven routing/dispatch (`match` tables or declarative spec registries) for CLI and protocol glue.
-- **Security & arithmetic hygiene (ANSSI Rust):** Use `checked_*`/`saturating_*` on untrusted or epoch integer arithmetic, validate `.is_finite()` on all `f64` costs/scores/thresholds (fail closed on `NaN`/`±Inf`), pass explicit arg arrays + `--` separators to `std::process::Command` (never `sh -c`), enforce `O_CLOEXEC` / FD hygiene, and keep `deny.toml` (`cargo deny check`) clean.
+- **Security & arithmetic hygiene (ANSSI Rust):** Use `checked_*`/`saturating_*` on untrusted or epoch integer arithmetic, validate `.is_finite()` on all `f64` costs/scores/thresholds (fail closed on `NaN`/`±Inf`), pass explicit arg arrays + `--` separators to `std::process::Command` (never `sh -c`), enforce `O_CLOEXEC` / FD hygiene, and keep `deny.toml` (`cargo deny check`) + unused-dependency pruning (`cargo machete`) clean.
+- **Strictly additive Cargo features (`dep:` syntax):** Every optional feature must be strictly additive (`foo = ["dep:foo"]`) so enabling any feature combination never disables functionality or removes public types. Whenever adding or editing `[features]`, gate with `cargo check --workspace --all-targets --all-features --offline` and `cargo clippy --workspace --all-targets --all-features --offline -- -D warnings`.
 
 ## 2. Two-Phase Inner Edit Loop (Seconds vs. Minutes)
 

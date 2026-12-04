@@ -1,0 +1,13 @@
+target/
+**/*.rs.bk
+*.fsqlite
+*.fsqlite-wal
+*.fsqlite-shm
+*.sock
+*.zst
+*.age
+.superpowers/
+.DS_Store
+**/.DS_Store
+__pycache__/
+*.pyc

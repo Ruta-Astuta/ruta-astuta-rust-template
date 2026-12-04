@@ -4,6 +4,8 @@
 
 ## Required Commands & Environment
 - **Toolchain:** Pinned in `rust-toolchain.toml` (`nightly-2026-11-30`, Edition 2024) with `.cargo/config.toml` shallow gitoxide fetches and `fine-grain-locking = true`.
+- **CWD, 3-tier tests & Kani boundary:** Always `cd` into the repo root before running `cargo` (with `/opt/homebrew/opt/rustup/bin` on `PATH`) so `rust-toolchain.toml` activates. Run `fast-sandbox` (zero sockets/sleeps) as the default inner loop, isolate socket tests in `wire_*.rs` (`wire-net`), and keep Kani strictly on bounded integer/enum/FSM/isolation kernels (`<= 10s`/harness) while routing string/UTF-8/byte-slicing parsers to `proptest` + deterministic mutators.
+- **Common Rust/Serde/UTF-8 pitfalls:** Never slice `&str` at raw byte offsets without `floor_char_boundary`/`ceil_char_boundary`; call `de.end()` on `serde_json::Deserializer::from_slice`; box large `Err` variants; scrub secrets *before* truncation; use `.agents/skills/` (never deprecated `.agent/workflows/`).
 - **First run on a fresh clone (online once):** `cargo fetch` to populate the local Cargo registry and git dependencies.
 - **Fast inner edit loop (run before `cargo test`):**
   - For large new modules/traits, scaffold types + signatures first (temporary `todo!()` strictly during TDD Red — never commit) and run `cargo check -p <crate> --tests --offline --message-format=short` (or `just check-fast <crate>`). Only drop `--message-format=short` if a multi-span borrow error needs full context.

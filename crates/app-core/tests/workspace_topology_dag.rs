@@ -1,5 +1,7 @@
 //! `GATE-01`: Enforces zero banned default crates in Cargo metadata.
 
+#![allow(clippy::expect_used)]
+
 use std::process::Command;
 
 const BANNED_CRATES: &[&str] = &[

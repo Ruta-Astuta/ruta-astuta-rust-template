@@ -9,10 +9,15 @@ version = "0.1.0"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+missing_debug_implementations = "warn"
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+todo = "deny"
+unimplemented = "deny"
+unwrap_used = "deny"
+expect_used = "warn"
 
 [profile.dev]
 # Keep file:line backtraces while skipping heavy full DWARF emission on every edit.
@@ -21,3 +26,8 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 # Skip DWARF debuginfo on third-party crates for faster linking & smaller target/.
 debug = 0
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

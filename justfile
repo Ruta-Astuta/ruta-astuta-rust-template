@@ -111,5 +111,13 @@ reclaim-disk KEEP="2" AGE="14d":
         epicenter store verify; \
     fi
 
+# Power-user PMD 7 CPD audit across production Rust sources (exact + structural clone-drift detection)
+pmd-cpd min_tokens="65":
+    @echo "==> PMD CPD Pass 1: Exact + ignore-literals (>= {{min_tokens}} tokens)"
+    pmd cpd --language rust --minimum-tokens {{min_tokens}} --ignore-literals --no-fail-on-violation --no-fail-on-error --format text -d crates -d src 2>/dev/null || \
+      pmd cpd --language rust --minimum-tokens {{min_tokens}} --ignore-literals --no-fail-on-violation --no-fail-on-error --format text $(find crates src -maxdepth 3 -type d -name src 2>/dev/null | sed 's/^/-d /')
+    @echo "==> PMD CPD Pass 2: Structural ignore-literals + ignore-identifiers (>= 100 tokens)"
+    pmd cpd --language rust --minimum-tokens 100 --ignore-literals --ignore-identifiers --no-fail-on-violation --no-fail-on-error --format text $(find crates src -maxdepth 3 -type d -name src 2>/dev/null | sed 's/^/-d /')
+
 # Full pre-commit verification gauntlet
 verify: lint deslop test

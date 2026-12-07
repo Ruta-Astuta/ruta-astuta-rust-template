@@ -17,6 +17,8 @@
 
 mod checks;
 mod parsers;
+mod prune_tests;
+mod prune_tests_scan;
 mod repo_spec;
 
 use std::env;
@@ -37,6 +39,7 @@ fn print_help() {
            lint                         Run rustfmt --check & clippy --all-targets -D warnings\n\
            test [--cargo-test]          Run workspace tests\n\
            lean [--require-lean]        Kernel-verify Lean 4 formal proofs (if present)\n\
+           prune-tests [options]        Audit test pyramid, duplicates & fault-verified cuts\n\
            validate [--isolated|--ci]   Run full deterministic verification gauntlet"
     );
 }
@@ -96,6 +99,7 @@ fn run() -> Result<(), String> {
             let require_lean = rest.iter().any(|a| a == "--require-lean");
             checks::cmd_lean(&root, require_lean)
         }
+        "prune-tests" => prune_tests::cmd_prune_tests(&root, rest),
         "validate" => {
             let isolated = rest.iter().any(|a| a == "--isolated" || a == "--ci");
             let skip_tests = rest.iter().any(|a| a == "--skip-tests");

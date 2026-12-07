@@ -98,6 +98,7 @@ pub fn cmd_env(root: &Path) -> Result<(), String> {
         "cargo-deny",
         "cargo-audit",
         "lean",
+        "sem",
     ] {
         let found = find_executable(tool).is_some();
         println!(
@@ -747,7 +748,7 @@ fn shorten_source(raw: &str) -> String {
     }
 }
 
-fn collect_files_with_ext(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) -> Result<(), String> {
+pub fn collect_files_with_ext(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) -> Result<(), String> {
     if !dir.exists() {
         return Ok(());
     }

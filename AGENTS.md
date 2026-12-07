@@ -1,6 +1,6 @@
 # Agent Instructions (Template)
 
-> Replace this header with a pointer to your active implementation plan (`docs/plans/...`). Bundled rules (`.agents/rules/security-and-epistemic-chokepoints.md`) and 7 workspace skills under `.agents/skills/` (`frankensqlite-sql`, `kani-formal-verification`, `pmd-cpd-clone-audit`, `rust-deterministic-testing`, `rust-no-tokio-fast-loop`, `scoped-blind-review-workflow`, `teamwork-yardstick-optimization`) are discovered automatically by Antigravity.
+> Replace this header with a pointer to your active implementation plan (`docs/plans/...`). Bundled rules (`.agents/rules/security-and-epistemic-chokepoints.md`) and 8 workspace skills under `.agents/skills/` (`frankensqlite-sql`, `kani-formal-verification`, `pmd-cpd-clone-audit`, `rust-deterministic-testing`, `rust-no-tokio-fast-loop`, `rust-prune-tests`, `scoped-blind-review-workflow`, `teamwork-yardstick-optimization`) are discovered automatically by Antigravity.
 
 ## Required Commands & Environment
 - **Toolchain:** Pinned in `rust-toolchain.toml` (`nightly-2026-11-30`, Edition 2024) with `.cargo/config.toml` shallow gitoxide fetches and `fine-grain-locking = true`.

@@ -143,6 +143,10 @@ reclaim-disk KEEP="2" AGE="14d":
         epicenter store verify; \
     fi
 
+# Audit test pyramid, duplicates, and fault-verified cuts via xtask prune-tests
+prune-tests *ARGS:
+    cargo xtask prune-tests {{ARGS}}
+
 # Power-user PMD 7 CPD audit + ratcheted baseline check via xtask
 pmd-cpd min_tokens="65":
     cargo xtask pmd --min-tokens {{min_tokens}}

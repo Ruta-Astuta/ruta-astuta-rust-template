@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/app-core"]
+exclude = ["xtask"]
 
 [workspace.package]
 edition = "2024"

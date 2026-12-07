@@ -1,21 +1,50 @@
-# Pure-Rust + Antigravity Developer Task Runner
+# Hybrid Cross-Platform Developer Task Runner (macOS + Arch Linux)
+# Fast inner-loop dev/build profiles live in `just`; structural invariants & CI gates live in `cargo xtask`.
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
 _brew_rustup := if path_exists("/opt/homebrew/opt/rustup/bin") == "true" { "/opt/homebrew/opt/rustup/bin:" } else { "" }
 _brew_bin := if path_exists("/opt/homebrew/bin") == "true" { "/opt/homebrew/bin:" } else { "" }
+_elan_bin := if path_exists(env_var("HOME") + "/.elan/bin") == "true" { env_var("HOME") + "/.elan/bin:" } else { "" }
 _cargo_bin := env_var("HOME") + "/.cargo/bin:"
-export PATH := _brew_rustup + _brew_bin + _cargo_bin + env_var("PATH")
+export PATH := _brew_rustup + _brew_bin + _elan_bin + _cargo_bin + env_var("PATH")
 
 default:
     @just --list
 
-# Fast inner-loop type/borrow check without codegen/linking (short 1-line diagnostics)
-check-fast PKG="":
+# Inspect detected macOS / Arch Linux host, toolchain, and optional power-tool profile
+env:
+    cargo xtask env
+
+# Forward arbitrary subcommands to the zero-dependency workspace xtask binary
+xtask *ARGS:
+    cargo xtask {{ARGS}}
+
+# Fast inner-loop dev profile (uses mold linker automatically on Arch Linux when clang + mold are installed)
+dev PKG="":
+    if [ "$(uname -s)" = "Linux" ] && command -v mold >/dev/null 2>&1 && command -v clang >/dev/null 2>&1; then \
+        export RUSTFLAGS="${RUSTFLAGS:-} -C linker=clang -C link-arg=-fuse-ld=mold"; \
+    fi; \
     if [ -n "{{PKG}}" ]; then \
         cargo check -p {{PKG}} --tests --offline --message-format=short; \
     else \
         cargo check --workspace --tests --offline --message-format=short; \
     fi
+
+# Fast inner-loop type/borrow check without codegen/linking (short 1-line diagnostics)
+check-fast PKG="":
+    just dev "{{PKG}}"
+
+# Portable LTO-thin release build (works identically on macOS and Arch Linux)
+build-release *ARGS:
+    cargo build --release --workspace --offline {{ARGS}}
+
+# Native-CPU optimized release build (M-series NEON/crypto on macOS; native ISA + mold on Arch Linux)
+build-native *ARGS:
+    flags="-C target-cpu=native"; \
+    if [ "$(uname -s)" = "Linux" ] && command -v mold >/dev/null 2>&1 && command -v clang >/dev/null 2>&1; then \
+        flags="$flags -C linker=clang -C link-arg=-fuse-ld=mold"; \
+    fi; \
+    RUSTFLAGS="${RUSTFLAGS:-} $flags" cargo build --release --workspace --offline --target-dir target/native-release {{ARGS}}
 
 # Run a single integration test target offline with concise fail-only diagnostics
 test-one PKG TEST:
@@ -44,8 +73,7 @@ verify-crate PKG TEST="":
 
 # Check formatting and strict Clippy (-D warnings) across the workspace
 lint:
-    cargo fmt --all -- --check
-    cargo clippy --workspace --all-targets --offline --message-format=short -- -D warnings
+    cargo xtask lint
 
 # Run all workspace tests (prefers cargo-nextest)
 test *ARGS:
@@ -59,7 +87,7 @@ test *ARGS:
 test-cached *ARGS:
     RUSTC_WRAPPER=sccache just test {{ARGS}}
 
-# Opt-in Cranelift dev-backend test run (workspace crates on Cranelift, dependencies on LLVM; requires `rustup component add rustc-codegen-cranelift-preview`)
+# Opt-in Cranelift dev-backend test run (workspace crates on Cranelift, dependencies on LLVM)
 test-cranelift *ARGS:
     if command -v cargo-nextest >/dev/null 2>&1; then \
         CARGO_UNSTABLE_CODEGEN_BACKEND=true cargo nextest run --offline --target-dir target/cranelift --config 'profile.dev.codegen-backend="cranelift"' --config 'profile.dev.package."*".codegen-backend="llvm"' {{ARGS}}; \
@@ -67,29 +95,33 @@ test-cranelift *ARGS:
         CARGO_UNSTABLE_CODEGEN_BACKEND=true cargo test --offline --target-dir target/cranelift --config 'profile.dev.codegen-backend="cranelift"' --config 'profile.dev.package."*".codegen-backend="llvm"' {{ARGS}}; \
     fi
 
-# Opt-in native-CPU release benchmark/perf run (caps Rayon to macOS P-cores)
+# Opt-in native-CPU release benchmark/perf run (caps Rayon to macOS P-cores or Linux nproc)
 bench-native *ARGS:
-    pcores="$(sysctl -n hw.perflevel0.physicalcpu 2>/dev/null || true)"; \
-    if [ -n "$pcores" ]; then export RAYON_NUM_THREADS="$pcores"; fi; \
+    if [ "$(uname -s)" = "Darwin" ]; then \
+        pcores="$(sysctl -n hw.perflevel0.physicalcpu 2>/dev/null || true)"; \
+    else \
+        pcores="$(nproc 2>/dev/null || true)"; \
+    fi; \
+    if [ -n "${pcores:-}" ]; then export RAYON_NUM_THREADS="$pcores"; fi; \
     RUSTFLAGS="-C target-cpu=native" cargo test --release --workspace --offline --target-dir target/native-release {{ARGS}}
 
-# Run Kani proofs with full assertion-reachability & non-vacuity cover witness checks
+# Run Kani proofs with full assertion-reachability & non-vacuity cover witness checks (isolated target/kani)
 kani-vacuity *ARGS:
     cargo kani --workspace -j 3 --output-format=terse --solver kissat --target-dir target/kani {{ARGS}}
 
-# Structural anti-slop architecture audit (module-cycle, tangle, field-leak, shallow-module, long-file, time-in-test)
+# Structural anti-slop architecture audit
 deslop *ARGS:
     if command -v deslop-please >/dev/null 2>&1; then \
         deslop-please --lang rust {{ARGS}}; \
     else \
-        echo "Note: deslop-please is not installed on PATH (cargo install --git https://github.com/deterministic-machines/deslop-please --locked deslop-please)."; \
+        echo "Note: deslop-please is not installed on PATH."; \
     fi
 
-# Run Tier 1 fast-sandbox tests in an isolated, lock-free epicenter job dir (for parallel agents / git worktrees)
+# Run Tier 1 fast-sandbox tests in an isolated, lock-free epicenter job dir
 exec-sandbox *ARGS:
     epicenter exec --rm --target-dir -- cargo nextest run --profile fast-sandbox --workspace --offline {{ARGS}}
 
-# Preview or execute epicenter disk reclamation (keeps newest KEEP groups warm)
+# Preview or execute epicenter disk reclamation
 reclaim-disk-dry KEEP="2" AGE="14d":
     if command -v epicenter >/dev/null 2>&1; then \
         epicenter store prune --keep-latest {{KEEP}} --dry-run; \
@@ -111,13 +143,15 @@ reclaim-disk KEEP="2" AGE="14d":
         epicenter store verify; \
     fi
 
-# Power-user PMD 7 CPD audit across production Rust sources (exact + structural clone-drift detection)
+# Power-user PMD 7 CPD audit + ratcheted baseline check via xtask
 pmd-cpd min_tokens="65":
-    @echo "==> PMD CPD Pass 1: Exact + ignore-literals (>= {{min_tokens}} tokens)"
-    pmd cpd --language rust --minimum-tokens {{min_tokens}} --ignore-literals --no-fail-on-violation --no-fail-on-error --format text -d crates -d src 2>/dev/null || \
-      pmd cpd --language rust --minimum-tokens {{min_tokens}} --ignore-literals --no-fail-on-violation --no-fail-on-error --format text $(find crates src -maxdepth 3 -type d -name src 2>/dev/null | sed 's/^/-d /')
-    @echo "==> PMD CPD Pass 2: Structural ignore-literals + ignore-identifiers (>= 100 tokens)"
-    pmd cpd --language rust --minimum-tokens 100 --ignore-literals --ignore-identifiers --no-fail-on-violation --no-fail-on-error --format text $(find crates src -maxdepth 3 -type d -name src 2>/dev/null | sed 's/^/-d /')
+    cargo xtask pmd --min-tokens {{min_tokens}}
 
-# Full pre-commit verification gauntlet
-verify: lint deslop test
+# Regenerate THIRD_PARTY_NOTICES.md from Cargo.lock
+notices:
+    cargo xtask notices
+
+# Full pre-commit verification gauntlet (isolates CARGO_TARGET_DIR=target/verify to protect IDE / rust-analyzer cache)
+verify:
+    CARGO_TARGET_DIR=target/verify cargo xtask validate
+    just deslop

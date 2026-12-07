@@ -5,7 +5,23 @@ git = { shallow-deps = true, shallow-index = true }
 gitoxide = { fetch = true, checkout = true }
 fine-grain-locking = true
 
-# Parallelize rustc frontend (type-check, borrow-check, macro expansion) across 4 threads on Apple Silicon
-# (accelerates single-crate incremental edits without N*N thread/RAM oversubscription on multi-crate builds).
+# Standalone zero-dependency workspace task runner (inherits pinned rust-toolchain.toml via $CARGO
+# and never contaminates production workspace crate counts or locks production target/).
+[alias]
+xtask = "run --manifest-path xtask/Cargo.toml --target-dir target/xtask --quiet --"
+
+# Parallelize rustc frontend (type-check, borrow-check, macro expansion) across 4 threads on
+# macOS (Apple Silicon & Intel) and Arch Linux (x86_64 & aarch64).
+# Fast linkers (mold on Arch Linux) are enabled dynamically in `justfile` / `xtask` when present
+# so minimal CI containers without mold never fail to link.
 [target.aarch64-apple-darwin]
+rustflags = ["-Z", "threads=4"]
+
+[target.x86_64-apple-darwin]
+rustflags = ["-Z", "threads=4"]
+
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-Z", "threads=4"]
+
+[target.aarch64-unknown-linux-gnu]
 rustflags = ["-Z", "threads=4"]

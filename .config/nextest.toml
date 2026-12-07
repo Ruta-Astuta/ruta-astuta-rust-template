@@ -8,12 +8,12 @@ slow-timeout = { period = "10s", terminate-after = 3 }
 
 [profile.fast-sandbox]
 inherits = "default"
-default-filter = "not binary(/^wire_/)"
+default-filter = "not test(/wire_/)"
 slow-timeout = { period = "5s", terminate-after = 2 }
 
 [profile.wire-net]
 inherits = "default"
-default-filter = "binary(/^wire_/)"
+default-filter = "test(/wire_/)"
 slow-timeout = { period = "15s", terminate-after = 2 }
 
 [profile.stress]

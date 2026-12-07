@@ -1,0 +1,11 @@
+# Ratcheted repository hygiene & PMD CPD baseline enforced by `cargo xtask`.
+# New violations above these ceilings fail `cargo xtask hygiene`, `cargo xtask pmd`, and CI.
+
+default_max_file_lines = 600
+max_pmd_pass1_clones = 0
+max_pmd_pass1_tokens = 0
+
+# Explicit test-fixture paths allowed to contain synthetic secret-shaped mutation strings:
+secret_scan_allowlist = []
+
+[file_line_ceilings]

@@ -1,5 +1,6 @@
 # Rust / Cargo build artifacts (when implementation begins)
 /target/
+/xtask/target/
 **/*.rs.bk
 
 # Local operational stores, WAL/SHM files, sockets & runtime locks

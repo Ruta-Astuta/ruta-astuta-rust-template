@@ -13,8 +13,8 @@ env:
   RUST_BACKTRACE: "1"
 
 jobs:
-  rust-verify:
-    name: Format, Clippy & Workspace Tests
+  xtask-validate:
+    name: xtask Validate (Arch, Hygiene, Drift, Clippy, Features, Docs & Tests)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -26,14 +26,13 @@ jobs:
       - name: Cache Cargo registry and build artifacts
         uses: Swatinem/rust-cache@v2
 
-      - name: Check formatting
-        run: cargo fmt --all -- --check
+      - name: Run xtask unit tests
+        run: cargo test --manifest-path xtask/Cargo.toml --locked
 
-      - name: Run Clippy (--all-targets -D warnings)
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
-
-      - name: Run workspace test suite
-        run: cargo test --workspace --locked
+      - name: Run unified cargo xtask validate gate
+        env:
+          CARGO_TARGET_DIR: target/verify
+        run: cargo xtask validate
 
   supply-chain:
     name: Supply-Chain & Runtime Ban Audit (cargo-deny + cargo-audit)

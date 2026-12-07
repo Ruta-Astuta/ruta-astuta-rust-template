@@ -11,6 +11,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: "1"
+  CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: ""
 
 jobs:
   xtask-validate:
@@ -29,9 +30,13 @@ jobs:
       - name: Run xtask unit tests
         run: cargo test --manifest-path xtask/Cargo.toml --locked
 
+      - name: Fetch locked dependencies (populates offline cache for xtask)
+        run: cargo fetch --locked
+
       - name: Run unified cargo xtask validate gate
         env:
           CARGO_TARGET_DIR: target/verify
+          CARGO_BUILD_BUILD_DIR: target/verify
         run: cargo xtask validate
 
   supply-chain:

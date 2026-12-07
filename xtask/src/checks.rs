@@ -134,6 +134,26 @@ pub fn cmd_arch(root: &Path) -> Result<(), String> {
     }
     let pkgs = parse_metadata_no_deps(&String::from_utf8_lossy(&out.stdout))?;
     let rank_map: BTreeMap<&str, usize> = repo_spec::LAYER_RANKS.iter().copied().collect();
+    for &q in repo_spec::QUARANTINE_CRATES {
+        if !q.starts_with("bridge-") {
+            return Err(format!(
+                "invalid quarantine crate `{q}`: quarantine crates must use `bridge-*` prefix"
+            ));
+        }
+        if q == repo_spec::PURE_CORE_CRATE {
+            return Err(format!("quarantine crate `{q}` cannot be PURE_CORE_CRATE"));
+        }
+        let Some(&rank) = rank_map.get(q) else {
+            return Err(format!(
+                "quarantine crate `{q}` is missing from repo_spec::LAYER_RANKS"
+            ));
+        };
+        if rank < 1 {
+            return Err(format!(
+                "quarantine crate `{q}` must have layer rank >= 1 (got L{rank})"
+            ));
+        }
+    }
     if pkgs.len() != rank_map.len() {
         return Err(format!(
             "workspace crate count mismatch: metadata has {}, expected {}",
@@ -287,15 +307,31 @@ pub fn cmd_arch(root: &Path) -> Result<(), String> {
         let member_toml = fs::read_to_string(&member_toml_path)
             .map_err(|e| format!("read {}: {e}", member_toml_path.display()))?;
         let norm = normalize_toml_ws(&member_toml);
-        if !norm.contains("[lints]") || !norm.contains("workspace = true") {
+        let is_quarantined = repo_spec::QUARANTINE_CRATES.contains(&crate_name);
+        if norm.contains("unsafe_code = \"allow\"") {
             return Err(format!(
-                "member crate `{crate_name}` missing `[lints] workspace = true`"
+                "member crate `{crate_name}` weakens `unsafe_code` lint to \"allow\""
             ));
         }
-        if norm.contains("unsafe_code = \"allow\"") || norm.contains("unsafe_code = \"warn\"") {
-            return Err(format!(
-                "member crate `{crate_name}` weakens `unsafe_code` lint"
-            ));
+        if is_quarantined {
+            if norm.contains("unsafe_code = \"warn\"")
+                && !norm.contains("unsafe_op_in_unsafe_fn = \"deny\"")
+            {
+                return Err(format!(
+                    "quarantine crate `{crate_name}` with `unsafe_code = \"warn\"` must also set `unsafe_op_in_unsafe_fn = \"deny\"`"
+                ));
+            }
+        } else {
+            if !norm.contains("[lints]") || !norm.contains("workspace = true") {
+                return Err(format!(
+                    "member crate `{crate_name}` missing `[lints] workspace = true`"
+                ));
+            }
+            if norm.contains("unsafe_code = \"warn\"") {
+                return Err(format!(
+                    "member crate `{crate_name}` weakens `unsafe_code` lint"
+                ));
+            }
         }
     }
     Ok(())
@@ -320,7 +356,9 @@ pub fn cmd_hygiene(root: &Path) -> Result<(), String> {
         let content =
             fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
 
-        if content.contains("allow(unsafe_code)") {
+        if content.contains("allow(unsafe_code)")
+            && !is_quarantined_rs_path(&rel, repo_spec::QUARANTINE_CRATES)
+        {
             return Err(format!("{rel}: forbidden `allow(unsafe_code)` attribute"));
         }
         if is_src {
@@ -754,4 +792,32 @@ pub fn find_executable(name: &str) -> Option<PathBuf> {
         }
     }
     None
+}
+
+fn is_quarantined_rs_path(rel: &str, quarantine_crates: &[&str]) -> bool {
+    quarantine_crates
+        .iter()
+        .any(|c| rel.starts_with(&format!("crates/{c}/src/")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_quarantined_rs_path;
+
+    #[test]
+    fn quarantined_path_check_scopes_only_approved_bridge_src() {
+        assert!(!is_quarantined_rs_path(
+            "crates/app-core/src/lib.rs",
+            &["bridge-foo"]
+        ));
+        assert!(!is_quarantined_rs_path(
+            "crates/bridge-foo/tests/x.rs",
+            &["bridge-foo"]
+        ));
+        assert!(!is_quarantined_rs_path("crates/bridge-foo/src/lib.rs", &[]));
+        assert!(is_quarantined_rs_path(
+            "crates/bridge-foo/src/lib.rs",
+            &["bridge-foo"]
+        ));
+    }
 }

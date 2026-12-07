@@ -22,7 +22,7 @@ xtask *ARGS:
 # Fast inner-loop dev profile (uses mold linker automatically on Arch Linux when clang + mold are installed)
 dev PKG="":
     if [ "$(uname -s)" = "Linux" ] && command -v mold >/dev/null 2>&1 && command -v clang >/dev/null 2>&1; then \
-        export RUSTFLAGS="${RUSTFLAGS:-} -C linker=clang -C link-arg=-fuse-ld=mold"; \
+        export RUSTFLAGS="${RUSTFLAGS:-} -Z threads=4 -C linker=clang -C link-arg=-fuse-ld=mold"; \
     fi; \
     if [ -n "{{PKG}}" ]; then \
         cargo check -p {{PKG}} --tests --offline --message-format=short; \
@@ -40,7 +40,7 @@ build-release *ARGS:
 
 # Native-CPU optimized release build (M-series NEON/crypto on macOS; native ISA + mold on Arch Linux)
 build-native *ARGS:
-    flags="-C target-cpu=native"; \
+    flags="-Z threads=4 -C target-cpu=native"; \
     if [ "$(uname -s)" = "Linux" ] && command -v mold >/dev/null 2>&1 && command -v clang >/dev/null 2>&1; then \
         flags="$flags -C linker=clang -C link-arg=-fuse-ld=mold"; \
     fi; \
@@ -103,11 +103,11 @@ bench-native *ARGS:
         pcores="$(nproc 2>/dev/null || true)"; \
     fi; \
     if [ -n "${pcores:-}" ]; then export RAYON_NUM_THREADS="$pcores"; fi; \
-    RUSTFLAGS="-C target-cpu=native" cargo test --release --workspace --offline --target-dir target/native-release {{ARGS}}
+    RUSTFLAGS="${RUSTFLAGS:-} -Z threads=4 -C target-cpu=native" cargo test --release --workspace --offline --target-dir target/native-release {{ARGS}}
 
-# Run Kani proofs with full assertion-reachability & non-vacuity cover witness checks (isolated target/kani)
+# Run Kani proofs on pure L0 core with full reachability & non-vacuity checks (isolated target/kani)
 kani-vacuity *ARGS:
-    cargo kani --workspace -j 3 --output-format=terse --solver kissat --target-dir target/kani {{ARGS}}
+    CARGO_TARGET_DIR=target/kani CARGO_BUILD_BUILD_DIR=target/kani cargo kani -p app-core -j 3 --output-format=terse --solver kissat --target-dir target/kani {{ARGS}}
 
 # Structural anti-slop architecture audit
 deslop *ARGS:

@@ -1,0 +1,11 @@
+[package]
+name = "app-infra"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+app-core = { path = "../app-core" }
+
+[lints]
+workspace = true

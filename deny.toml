@@ -41,6 +41,8 @@ exceptions = [
 multiple-versions = "warn"
 wildcards = "deny"
 highlight = "all"
+# Quarantine Adapter escape hatch: only with explicit user approval, add `wrappers = ["bridge-<vendor>"]`
+# for an isolated `L1` `crates/bridge-*` crate; never permit `app-core` (`L0`) to depend on banned crates.
 deny = [
     { name = "tokio", wrappers = [] },
     { name = "reqwest", wrappers = [] },

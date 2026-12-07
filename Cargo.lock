@@ -3,5 +3,20 @@
 version = 4
 
 [[package]]
+name = "app-cli"
+version = "0.1.0"
+dependencies = [
+ "app-core",
+ "app-infra",
+]
+
+[[package]]
 name = "app-core"
 version = "0.1.0"
+
+[[package]]
+name = "app-infra"
+version = "0.1.0"
+dependencies = [
+ "app-core",
+]

@@ -14,6 +14,8 @@ xtask = "run --manifest-path xtask/Cargo.toml --target-dir target/xtask --quiet 
 # macOS (Apple Silicon & Intel) and Arch Linux (x86_64 & aarch64).
 # Fast linkers (mold on Arch Linux) are enabled dynamically in `justfile` / `xtask` when present
 # so minimal CI containers without mold never fail to link.
+# GitHub Actions CI disables parallel rustc frontend via `CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS=""`
+# to prevent thread oversubscription on small runners.
 [target.aarch64-apple-darwin]
 rustflags = ["-Z", "threads=4"]
 

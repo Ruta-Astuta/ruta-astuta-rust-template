@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/app-core"]
+members = ["crates/app-core", "crates/app-infra", "crates/app-cli"]
 exclude = ["xtask"]
 
 [workspace.package]

@@ -1,0 +1,12 @@
+[package]
+name = "app-cli"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+app-core = { path = "../app-core" }
+app-infra = { path = "../app-infra" }
+
+[lints]
+workspace = true

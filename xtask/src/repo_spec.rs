@@ -9,7 +9,12 @@ pub const REPO_NAME: &str = "ruta-astuta-rust-template";
 
 /// Strict acyclic DAG layer assignments `(crate_name, layer_rank)`.
 /// Every internal workspace dependency must satisfy `dep_rank < my_rank`.
-pub const LAYER_RANKS: &[(&str, usize)] = &[("app-core", 0)];
+pub const LAYER_RANKS: &[(&str, usize)] = &[("app-core", 0), ("app-infra", 1), ("app-cli", 2)];
+
+/// Explicitly user-approved quarantine adapter crates (`crates/bridge-*`) allowed to wrap
+/// unavoidable FFI/unsafe SDKs behind a safe synchronous or channel boundary.
+/// MUST remain empty by default, MUST start with `bridge-`, and MUST never include `PURE_CORE_CRATE`.
+pub const QUARANTINE_CRATES: &[&str] = &[];
 
 /// Pure domain core crate (`L0`) forbidden from pulling in I/O, DB, async, or OS crates.
 pub const PURE_CORE_CRATE: &str = "app-core";

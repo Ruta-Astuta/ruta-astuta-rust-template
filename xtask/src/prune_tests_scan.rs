@@ -1,39 +1,43 @@
 use std::collections::BTreeSet;
-use std::path::Path;
 
 use crate::prune_tests::{
     PruneReport, QualityWarning, TestItem, TestLayer, is_suppressed, report_push_test,
 };
 
-pub(crate) fn classify_file_layer(rel: &str) -> Option<TestLayer> {
-    if rel.contains("/tests/") && rel.ends_with(".rs") {
-        let file = Path::new(rel)
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("");
-        if file.starts_with("wire_")
-            || file.starts_with("e2e_")
-            || file.starts_with("tui_")
-            || file.starts_with("pty_")
-            || file.starts_with("daemon_")
-            || file.starts_with("mcp_")
-        {
-            Some(TestLayer::E2eWire)
-        } else {
-            Some(TestLayer::Integration)
-        }
-    } else {
-        None
+fn classify_integration_binary(rel: &str) -> Option<(TestLayer, String)> {
+    let (prefix, suffix) = rel.split_once("/tests/")?;
+    if !rel.ends_with(".rs") || suffix.starts_with("common/") || suffix == "common.rs" {
+        return None;
     }
+    let (stem, binary_rel) = match suffix.split_once('/') {
+        Some((suite, _)) => (suite, format!("{prefix}/tests/{suite}/main.rs")),
+        None => (suffix.trim_end_matches(".rs"), rel.to_owned()),
+    };
+    let layer = if stem.starts_with("wire_")
+        || stem.starts_with("e2e_")
+        || stem.starts_with("tui_")
+        || stem.starts_with("pty_")
+        || stem.starts_with("daemon_")
+        || stem.starts_with("mcp_")
+    {
+        TestLayer::E2eWire
+    } else {
+        TestLayer::Integration
+    };
+    Some((layer, binary_rel))
 }
 
 pub(crate) fn scan_file(crate_name: &str, rel: &str, src: &str, report: &mut PruneReport) {
     let lines: Vec<&str> = src.lines().collect();
     let line_offsets = compute_line_offsets(src);
-    let integration_layer = classify_file_layer(rel);
+    let integration_bin = classify_integration_binary(rel);
+    let integration_layer = integration_bin.as_ref().map(|(l, _)| *l);
 
-    if integration_layer.is_some() {
-        report.binary_test_counts.entry(rel.to_owned()).or_insert(0);
+    if let Some((_, bin_key)) = &integration_bin {
+        report
+            .binary_test_counts
+            .entry(bin_key.clone())
+            .or_insert(0);
     }
 
     let mut idx = 0usize;
@@ -62,6 +66,12 @@ pub(crate) fn scan_file(crate_name: &str, rel: &str, src: &str, report: &mut Pru
                         let fn_end_b = find_matching_brace(src.as_bytes(), fn_open).min(end_b);
                         let fn_end_line = offset_to_line(&line_offsets, fn_end_b);
                         let fn_body = &src[fn_open..=fn_end_b.min(src.len().saturating_sub(1))];
+                        if let Some((_, bin_key)) = &integration_bin {
+                            *report
+                                .binary_test_counts
+                                .entry(bin_key.clone())
+                                .or_insert(0) += 1;
+                        }
                         register_test(
                             crate_name,
                             rel,
@@ -151,8 +161,11 @@ pub(crate) fn scan_file(crate_name: &str, rel: &str, src: &str, report: &mut Pru
             let end_b = find_matching_brace(src.as_bytes(), open_b);
             let end_line = offset_to_line(&line_offsets, end_b);
             let body = &src[open_b..=end_b.min(src.len().saturating_sub(1))];
-            if integration_layer.is_some() {
-                *report.binary_test_counts.entry(rel.to_owned()).or_insert(0) += 1;
+            if let Some((_, bin_key)) = &integration_bin {
+                *report
+                    .binary_test_counts
+                    .entry(bin_key.clone())
+                    .or_insert(0) += 1;
             }
             register_test(
                 crate_name,
@@ -389,8 +402,44 @@ fn offset_to_line(offs: &[usize], offset: usize) -> usize {
 }
 
 fn find_brace_from_line(src: &str, offs: &[usize], line_idx: usize) -> Option<usize> {
-    let start = *offs.get(line_idx)?;
-    src[start..].find('{').map(|rel| start + rel)
+    let mut i = *offs.get(line_idx)?;
+    let bytes = src.as_bytes();
+    let mut in_str = false;
+    let mut raw_str = false;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if in_str {
+            if !raw_str && b == b'\\' {
+                i += 2;
+                continue;
+            }
+            if b == b'"' {
+                in_str = false;
+                raw_str = false;
+            }
+            i += 1;
+            continue;
+        }
+        if b == b'/' && bytes.get(i + 1) == Some(&b'/') {
+            while i < bytes.len() && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        if b == b'r' && bytes.get(i + 1) == Some(&b'"') {
+            in_str = true;
+            raw_str = true;
+            i += 2;
+            continue;
+        }
+        if b == b'"' {
+            in_str = true;
+        } else if b == b'{' {
+            return Some(i);
+        }
+        i += 1;
+    }
+    None
 }
 
 fn find_matching_brace(bytes: &[u8], open_idx: usize) -> usize {

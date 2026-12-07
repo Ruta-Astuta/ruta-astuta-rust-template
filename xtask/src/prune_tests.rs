@@ -462,6 +462,12 @@ fn dup_two() {
     let z = normalize_zeta_bounds(flush);
     assert_eq!(z, 99);
 }
+proptest! {
+    #[test]
+    fn regex_brace_in_proptest_header(s in "[a-z]{1,4}") {
+        prop_assert!(!s.is_empty());
+    }
+}
 "#;
         scan_file(
             "app-core",
@@ -470,7 +476,7 @@ fn dup_two() {
             &mut report,
         );
         find_candidates(&mut report);
-        assert_eq!(report.tests.len(), 4);
+        assert_eq!(report.tests.len(), 5);
         assert_eq!(report.warnings.len(), 1);
         assert_eq!(report.warnings[0].rule, "assertion-free-test");
         assert!(

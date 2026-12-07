@@ -151,7 +151,7 @@ pmd-cpd min_tokens="65":
 notices:
     cargo xtask notices
 
-# Full pre-commit verification gauntlet (isolates CARGO_TARGET_DIR=target/verify to protect IDE / rust-analyzer cache)
+# Full pre-commit verification gauntlet (isolates CARGO_TARGET_DIR & CARGO_BUILD_BUILD_DIR to protect IDE / rust-analyzer cache)
 verify:
-    CARGO_TARGET_DIR=target/verify cargo xtask validate
+    CARGO_TARGET_DIR=target/verify CARGO_BUILD_BUILD_DIR=target/verify cargo xtask validate
     just deslop

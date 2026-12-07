@@ -32,10 +32,22 @@ pub fn cargo_bin() -> String {
 
 pub fn workspace_root() -> Result<PathBuf, String> {
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-    manifest_dir
+    let root = manifest_dir
         .parent()
         .map(Path::to_path_buf)
-        .ok_or_else(|| "failed to locate workspace root above xtask/".to_owned())
+        .ok_or_else(|| "failed to locate workspace root above xtask/".to_owned())?;
+    if let (Ok(canon_root), Ok(canon_cwd)) = (
+        root.canonicalize(),
+        env::current_dir().and_then(|p| p.canonicalize()),
+    ) && !canon_cwd.starts_with(&canon_root)
+    {
+        return Err(format!(
+            "xtask binary workspace root ({}) does not match current directory ({})",
+            canon_root.display(),
+            canon_cwd.display()
+        ));
+    }
+    Ok(root)
 }
 
 pub fn load_baseline(root: &Path) -> Result<HygieneBaseline, String> {
@@ -642,6 +654,7 @@ pub fn cmd_validate(root: &Path, isolated_target: bool, skip_tests: bool) -> Res
         }
         cmd.env("CARGO", cargo_bin())
             .env("CARGO_TARGET_DIR", &verify_dir)
+            .env("CARGO_BUILD_BUILD_DIR", &verify_dir)
             .current_dir(root);
         return run_checked(&mut cmd);
     }
